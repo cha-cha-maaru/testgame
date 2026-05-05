@@ -1,0 +1,205 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>ジャンプ回避ゲーム</title>
+  <style>
+    body {
+      margin: 0;
+      background: #f2f7ff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: sans-serif;
+    }
+
+    canvas {
+      background: #ffffff;
+      border: 2px solid #333;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas" width="800" height="400"></canvas>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const groundY = 330;
+
+    let player;
+    let obstacles;
+    let score;
+    let gameOver;
+    let obstacleTimer;
+    let nextObstacleTime;
+
+    // ゲームの初期化
+    function resetGame() {
+      player = {
+        x: 80,
+        y: groundY - 50,
+        width: 40,
+        height: 50,
+        color: "#ff4d4d",
+        velocityY: 0,
+        jumpPower: -13,
+        gravity: 0.6,
+        isJumping: false
+      };
+
+      obstacles = [];
+      score = 0;
+      gameOver = false;
+      obstacleTimer = 0;
+      nextObstacleTime = 80;
+    }
+
+    // 障害物を作成
+    function createObstacle() {
+      const size = 30 + Math.random() * 30;
+
+      obstacles.push({
+        x: canvas.width,
+        y: groundY - size,
+        width: size,
+        height: size,
+        speed: 5 + Math.random() * 2,
+        color: "#333333"
+      });
+    }
+
+    // 四角形同士の当たり判定
+    function isColliding(a, b) {
+      return (
+        a.x < b.x + b.width &&
+        a.x + a.width > b.x &&
+        a.y < b.y + b.height &&
+        a.y + a.height > b.y
+      );
+    }
+
+    // ゲームの更新処理
+    function update() {
+      if (gameOver) return;
+
+      score += 1 / 60;
+
+      // プレイヤーに重力を加える
+      player.velocityY += player.gravity;
+      player.y += player.velocityY;
+
+      // 地面に着地したらジャンプ状態を解除
+      if (player.y + player.height >= groundY) {
+        player.y = groundY - player.height;
+        player.velocityY = 0;
+        player.isJumping = false;
+      }
+
+      // 障害物を一定間隔でランダムに出す
+      obstacleTimer++;
+
+      if (obstacleTimer > nextObstacleTime) {
+        createObstacle();
+        obstacleTimer = 0;
+        nextObstacleTime = 70 + Math.random() * 80;
+      }
+
+      // 障害物を左へ動かす
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        obstacles[i].x -= obstacles[i].speed + score * 0.002;
+
+        // 画面外に出た障害物を削除
+        if (obstacles[i].x + obstacles[i].width < 0) {
+          obstacles.splice(i, 1);
+          continue;
+        }
+
+        // プレイヤーと障害物がぶつかったらゲームオーバー
+        if (isColliding(player, obstacles[i])) {
+          gameOver = true;
+        }
+      }
+    }
+
+    // 描画処理
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 背景
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 地面
+      ctx.fillStyle = "#555555";
+      ctx.fillRect(0, groundY, canvas.width, 4);
+
+      // プレイヤー
+      ctx.fillStyle = player.color;
+      ctx.fillRect(player.x, player.y, player.width, player.height);
+
+      // 障害物
+      for (const obstacle of obstacles) {
+        ctx.fillStyle = obstacle.color;
+        ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+      }
+
+      // スコア表示
+      ctx.fillStyle = "#222222";
+      ctx.font = "24px sans-serif";
+      ctx.fillText("Score: " + Math.floor(score), 20, 35);
+
+      // ゲームオーバー表示
+      if (gameOver) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "48px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Game Over", canvas.width / 2, canvas.height / 2 - 20);
+
+        ctx.font = "24px sans-serif";
+        ctx.fillText("Press Space to Restart", canvas.width / 2, canvas.height / 2 + 30);
+
+        ctx.textAlign = "left";
+      }
+    }
+
+    // requestAnimationFrameを使ったゲームループ
+    function gameLoop() {
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.addEventListener("keydown", e => {
+      if (e.code === "Space") e.preventDefault();
+    }, { passive: false });
+
+    // スペースキーでジャンプ、ゲームオーバー時はリスタート
+    document.addEventListener("keydown", function(event) {
+      if (event.code === "Space") {
+        event.preventDefault();
+
+        if (gameOver) {
+          resetGame();
+          return;
+        }
+
+        if (!player.isJumping) {
+          player.velocityY = player.jumpPower;
+          player.isJumping = true;
+        }
+      }
+    });
+
+    resetGame();
+    gameLoop();
+  </script>
+</body>
+</html>
+
